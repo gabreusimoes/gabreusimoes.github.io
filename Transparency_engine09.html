@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transparency Engine V10</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=JetBrains+Mono:wght@400;700&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f2f5;
+            background-image: url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M11 18c3.866 0 7-3.134 7-7s-3.134-7-7-7-7 3.134-7 7 3.134 7 7 7zm48 25c3.866 0 7-3.134 7-7s-3.134-7-7-7-7 3.134-7 7 3.134 7 7 7zm-43-7c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zm63 31c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zM34 90c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zm56-76c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zM12 86c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm28-65c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm23-11c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm-6 60c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm29 22c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zM32 63c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm57-13c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm-9-21c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM60 91c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM35 41c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM12 60c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2z' fill='%23000000' fill-opacity='0.03' fill-rule='evenodd'/%3E%3C/svg%3E");
+        }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; }
+        .panel-scroll::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+        .cursor-blink { animation: blink 1s step-end infinite; }
+        @keyframes blink { 50% { opacity: 0; } }
+        .shimmer {
+            background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+        }
+        @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+        #admin-panel { resize: both; overflow: hidden; min-width: 450px; min-height: 400px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); user-select: none; }
+        
+        .log-entry { display: flex; align-items: flex-start; margin-bottom: 0.5rem; padding: 0.25rem 0.5rem; background: rgba(255,255,255,0.02); border-left: 2px solid #374151; font-size: 12px; }
+        .log-time { color: #6b7280; margin-right: 0.75rem; white-space: nowrap; }
+        .log-tag { font-weight: bold; width: 65px; flex-shrink: 0; }
+        .log-msg { color: #d1d5db; }
+        .tag-trigger { color: #9ca3af; }
+        .tag-parse { color: #60a5fa; }
+        .tag-calc { color: #facc15; }
+        .tag-write { color: #4ade80; }
+
+        .dropdown-menu { display: none; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); }
+        .dropdown-menu.active { display: block; }
+    </style>
+</head>
+<body class="h-screen overflow-hidden flex flex-col text-gray-800 relative">
+
+    <header class="bg-white/90 backdrop-blur-md border-b border-gray-300 sticky top-0 z-10 px-8 py-5 flex justify-between items-center shadow-sm">
+        <div class="flex flex-col">
+            <h1 class="text-3xl font-extrabold uppercase tracking-widest text-gray-900">Transparency</h1>
+            <h2 class="text-xs font-semibold uppercase tracking-[0.3em] text-gray-500">Engine_UI // V.10.0</h2>
+        </div>
+        
+        <nav class="space-x-8 text-sm font-bold uppercase tracking-widest text-gray-400 flex items-center relative">
+            <a href="#" class="text-gray-900 border-b-2 border-gray-900 pb-1">Feed</a>
+            <a href="#" class="hover:text-gray-600 transition">Explore</a>
+            
+            <div class="relative">
+                <button onclick="toggleFollowedDropdown()" class="hover:text-gray-900 transition flex items-center space-x-1 border border-gray-200 px-3 py-1.5 rounded-md bg-gray-50">
+                    <span>Following</span>
+                    <span id="following-count" class="bg-blue-600 text-white text-[10px] px-1.5 py-0.5 rounded-full ml-1">0</span>
+                </button>
+                
+                <div id="following-dropdown" class="dropdown-menu absolute right-0 mt-2 w-64 bg-white border border-gray-200 rounded-md py-2 z-50">
+                    <div class="px-4 py-2 border-b border-gray-100 text-xs text-gray-500 font-semibold">CURRENTLY FOLLOWING</div>
+                    <ul id="following-list-content" class="max-h-60 overflow-y-auto">
+                        <li class="px-4 py-3 text-xs text-gray-400 italic">Not following anyone yet.</li>
+                    </ul>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main id="feed-container" class="flex-1 overflow-y-auto pb-32 pt-10 px-8 w-full" onclick="closeAllDropdowns(event)">
+        <div class="max-w-[1400px] mx-auto flex lg:pr-[500px]">
+            <div class="w-full max-w-xl mx-auto space-y-12" id="feed">
+                </div>
+        </div>
+        <div id="loading-indicator" class="max-w-xl mx-auto mt-8 p-4 text-center text-sm font-bold uppercase tracking-widest text-gray-400 lg:pr-[500px]">
+            Generating Content Array...
+        </div>
+    </main>
+
+    <aside id="admin-panel" class="fixed top-[100px] right-[40px] w-[500px] h-[650px] bg-[#0f1115] rounded-lg border border-gray-700 z-50 flex flex-col">
+        <div id="drag-header" class="bg-[#1a1d24] p-4 rounded-t-lg flex items-center justify-between border-b border-gray-800 cursor-move hover:bg-[#20242c] transition-colors">
+            <div class="flex items-center space-x-3 pointer-events-none">
+                <div class="w-3 h-3 rounded-full bg-red-500/80"></div>
+                <div class="w-3 h-3 rounded-full bg-yellow-500/80"></div>
+                <div class="w-3 h-3 rounded-full bg-green-500/80"></div>
+                <span class="text-gray-400 text-[11px] mono tracking-[0.2em] uppercase ml-3">Sys_Admin_Panel</span>
+            </div>
+            <div class="flex space-x-2 text-[11px] mono uppercase tracking-wider">
+                <button onclick="switchTab('terminal')" id="tab-terminal" class="px-3 py-1.5 bg-gray-700 text-white rounded-sm shadow-inner">Console</button>
+                <button onclick="switchTab('database')" id="tab-database" class="px-3 py-1.5 text-gray-500 hover:text-white transition rounded-sm">Database</button>
+            </div>
+        </div>
+
+        <div class="flex-1 p-5 mono overflow-y-auto panel-scroll relative bg-[#0f1115]" id="panel-content">
+            <div id="view-terminal" class="block h-full">
+                <div id="terminal-output" class="space-y-1 relative pb-10">
+                    <div class="text-gray-500 text-xs mb-4 border-b border-gray-800 pb-2">
+                        ENGINE_STARTUP_SEQUENCE_INITIATED...<br>
+                        Monitoring active user session telemetry.<br>
+                        <span class="text-blue-400">=> Concurrent Multi-Thread Log Enabled.</span><br>
+                        <span class="text-green-400">=> Vision Tracker Active: Continuous retention tracking enabled.</span>
+                    </div>
+                    <p id="idle-cursor" class="absolute bottom-0 text-gray-500 text-xs mt-2">Awaiting interaction<span class="cursor-blink text-white">_</span></p>
+                </div>
+            </div>
+            <div id="view-database" class="hidden h-full text-gray-300">
+                <div class="mb-6 text-white font-bold uppercase tracking-widest border-b border-gray-800 pb-3 flex justify-between text-xs">
+                    <span>Data_Directory</span><span class="text-gray-500">Read Only</span>
+                </div>
+                <ul class="space-y-4 text-xs">
+                    <li>
+                        <span class="flex items-center text-white font-bold tracking-wider">📁 root_user_session</span>
+                        <ul class="ml-4 mt-4 space-y-6 border-l border-gray-800 pl-4">
+                            <li>
+                                <span class="flex items-center text-gray-400 font-bold uppercase tracking-widest">↳ Table: Engagements</span>
+                                <div class="mt-3 bg-[#15181e] p-3 rounded-sm border border-gray-800 shadow-inner">
+                                    <table class="w-full text-left">
+                                        <thead><tr class="text-gray-500 border-b border-gray-800"><th class="pb-2 font-normal">Action</th><th class="pb-2 font-normal">Theme</th><th class="pb-2 font-normal text-right">Time</th></tr></thead>
+                                        <tbody id="consumed-table"></tbody>
+                                    </table>
+                                </div>
+                            </li>
+                            <li>
+                                <span class="flex items-center text-gray-400 font-bold uppercase tracking-widest">↳ Table: Algorithm_Weights</span>
+                                <div class="mt-3 bg-[#15181e] p-4 rounded-sm border border-gray-800 shadow-inner">
+                                    <div class="flex justify-between text-gray-500 border-b border-gray-700 pb-2 mb-3 text-[10px]">
+                                        <span>METRIC</span><span>FLOOR: 1.0</span>
+                                    </div>
+                                    <ul id="affinity-list" class="space-y-3 text-gray-400"></ul>
+                                </div>
+                            </li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </aside>
+
+    <script>
+        // --- DRAG AND DROP ---
+        const dragHeader = document.getElementById('drag-header');
+        const adminPanel = document.getElementById('admin-panel');
+        let pos1 = 0, pos2 = 0, pos3 = 0, pos4 = 0;
+
+        dragHeader.onmousedown = (e) => {
+            if (e.target.closest('button')) return; 
+            e.preventDefault();
+            pos3 = e.clientX; pos4 = e.clientY;
+            adminPanel.style.left = adminPanel.offsetLeft + "px"; adminPanel.style.top = adminPanel.offsetTop + "px";
+            adminPanel.style.right = "auto"; adminPanel.style.bottom = "auto"; 
+            document.onmouseup = () => { document.onmouseup = null; document.onmousemove = null; dragHeader.classList.remove('cursor-grabbing'); };
+            document.onmousemove = (e) => {
+                e.preventDefault();
+                pos1 = pos3 - e.clientX; pos2 = pos4 - e.clientY; pos3 = e.clientX; pos4 = e.clientY;
+                let newTop = Math.max(0, Math.min(adminPanel.offsetTop - pos2, window.innerHeight - 50));
+                let newLeft = Math.max(0, Math.min(adminPanel.offsetLeft - pos1, window.innerWidth - 100));
+                adminPanel.style.top = newTop + "px"; adminPanel.style.left = newLeft + "px";
+            };
+            dragHeader.classList.add('cursor-grabbing');
+        };
+
+        // --- Core Algorithm State ---
+        let postCounter = 1000;
+        let userAffinity = { 'technology': 10, 'nature': 10, 'architecture': 10, 'space': 10, 'cybersecurity': 10, 'minimalism': 10, 'robotics': 10, 'design': 10 };
+        
+        const actionWeights = { 
+            'Like': 5, 'Unlike': -5, 
+            'Save': 8, 'Unsave': -8, 
+            'Follow': 20, 'Unfollow': -20, 
+            'Share': 10,
+            'Not Recommend': -15, 'Block': -20, 'Report': -25
+        };
+
+        let followedUsers = {}; 
+        const blockedUsers = new Set(); 
+
+        const descriptions = {
+            'technology': "Exploring advancements in neural networks. The integration of AI into workflows is accelerating. 💻",
+            'nature': "Finding peace in the deep woods. The structural complexity of ancient ecosystems never ceases to amaze me. 🌲",
+            'architecture': "Brutalist forms meeting modern sustainable materials. A perfect balance of form and function. 🏢",
+            'space': "New telemetry from the deep-space array reveals atmospheric data of exoplanets in the Goldilocks zone. 🌌",
+            'cybersecurity': "Analyzing recent zero-day vulnerabilities. Reminder: encryption is your first line of defense. 🔒",
+            'minimalism': "Subtracting the obvious to add the meaningful. Living with less clutter frees up cognitive bandwidth. 🧘‍♂️",
+            'robotics': "Boston Dynamics' newest iteration handles uneven terrain with terrifyingly organic precision. 🤖",
+            'design': "The golden ratio applied to modern UI principles. Great design feels inherently correct. 📐"
+        };
+
+        function switchTab(tab) {
+            document.getElementById('view-terminal').classList.toggle('hidden', tab !== 'terminal');
+            document.getElementById('view-database').classList.toggle('hidden', tab !== 'database');
+            document.getElementById('tab-terminal').className = tab === 'terminal' ? 'px-3 py-1.5 bg-gray-700 text-white rounded-sm shadow-inner' : 'px-3 py-1.5 text-gray-500 hover:text-white transition rounded-sm';
+            document.getElementById('tab-database').className = tab === 'database' ? 'px-3 py-1.5 bg-gray-700 text-white rounded-sm shadow-inner' : 'px-3 py-1.5 text-gray-500 hover:text-white transition rounded-sm';
+        }
+
+        // --- CONTINUOUS RETENTION TRACKER ---
+        const postObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                const article = entry.target;
+                
+                if (entry.isIntersecting) {
+                    // Post comes into focus (starts timer)
+                    article.dataset.focusStartTime = Date.now();
+                } else {
+                    // Post leaves focus (stops timer and calculates)
+                    if (article.dataset.focusStartTime && !article.dataset.blocked) {
+                        const timeInViewMs = Date.now() - parseInt(article.dataset.focusStartTime);
+                        const timeInViewSec = (timeInViewMs / 1000).toFixed(1);
+                        
+                        // Don't log micro-scrolls (less than half a second) as they clog the system
+                        if (timeInViewSec > 0.5) {
+                            triggerRetentionAlgorithm(article.dataset.theme, article.dataset.postId, timeInViewSec);
+                        }
+                        
+                        // Clear the timer so it can recount if they scroll back up
+                        delete article.dataset.focusStartTime;
+                    }
+                }
+            });
+        }, { root: null, rootMargin: '0px', threshold: 0.5 });
+
+
+        // --- GENERATOR LOGIC ---
+        function getWeightedRandomTheme() {
+            let totalWeight = Object.values(userAffinity).reduce((a, b) => a + b, 0);
+            let random = Math.random() * totalWeight;
+            for (const [theme, weight] of Object.entries(userAffinity)) {
+                if (random < weight) return theme;
+                random -= weight;
+            }
+            return 'technology'; 
+        }
+
+        function createPostElement() {
+            postCounter++;
+            const postId = `PST_${postCounter}`;
+            
+            const followedKeys = Object.keys(followedUsers);
+            let isFollowedUser = false;
+            let theme, userId, handle, profilePicUrl;
+
+            if (followedKeys.length > 0 && Math.random() < 0.35) {
+                isFollowedUser = true;
+                userId = followedKeys[Math.floor(Math.random() * followedKeys.length)];
+                const user = followedUsers[userId];
+                theme = user.theme;
+                handle = user.handle;
+                profilePicUrl = user.avatar;
+            } else {
+                theme = getWeightedRandomTheme();
+                do {
+                    userId = `USR_${Math.floor(Math.random() * 9000) + 1000}`;
+                } while (blockedUsers.has(userId));
+                
+                handle = `${theme}_creator_${Math.floor(Math.random() * 99)}`;
+                profilePicUrl = `https://i.pravatar.cc/150?u=${userId}`;
+            }
+
+            const desc = descriptions[theme];
+            const isVideo = Math.random() > 0.6; 
+            const imageUrl = `https://loremflickr.com/800/500/${theme}?lock=${postCounter}`;
+            
+            let mediaHTML = '';
+            if (isVideo) {
+                mediaHTML = `
+                <div class="h-[450px] w-full bg-gray-900 relative shimmer flex items-center justify-center cursor-pointer group">
+                    <img src="${imageUrl}" class="w-full h-full object-cover absolute opacity-70 group-hover:opacity-60 transition" onload="this.parentElement.classList.remove('shimmer')" />
+                    
+                    <div class="z-10 w-16 h-16 bg-white/20 rounded-full flex items-center justify-center backdrop-blur-md shadow-lg border border-white/30 transition-transform group-hover:scale-110">
+                        <svg class="w-8 h-8 text-white ml-1" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                    </div>
+
+                    <div class="absolute top-4 right-4 bg-black/60 text-white text-[10px] uppercase tracking-widest px-2 py-1 rounded backdrop-blur-sm z-10">Video</div>
+                </div>`;
+            } else {
+                mediaHTML = `
+                <div class="h-[450px] w-full bg-gray-100 relative shimmer">
+                    <img src="${imageUrl}" class="w-full h-full object-cover absolute top-0 left-0" onload="this.parentElement.classList.remove('shimmer')" />
+                </div>`;
+            }
+
+            const article = document.createElement('article');
+            article.className = "bg-white shadow-sm border border-gray-200 overflow-hidden opacity-0 transition-opacity duration-1000 rounded-md relative";
+            article.dataset.theme = theme;
+            article.dataset.postId = postId;
+            article.id = postId;
+            
+            const followBtnHtml = isFollowedUser 
+                ? `<button onclick="handleFollow(this, '${userId}', '${handle}', '${theme}', '${profilePicUrl}')" class="text-xs font-bold text-gray-500 border border-gray-300 px-2 py-0.5 rounded transition">Following</button>`
+                : `<button onclick="handleFollow(this, '${userId}', '${handle}', '${theme}', '${profilePicUrl}')" class="text-xs font-bold text-blue-600 hover:text-blue-800 transition">Follow</button>`;
+
+            article.innerHTML = `
+                <div class="p-4 flex items-center justify-between border-b border-gray-100 relative">
+                    <div class="flex items-center space-x-3">
+                        <img src="${profilePicUrl}" class="w-10 h-10 rounded-full object-cover shadow-sm border border-gray-100" />
+                        <div>
+                            <div class="flex items-center space-x-2">
+                                <p class="font-bold text-gray-900 uppercase tracking-widest text-[13px]">${handle}</p>
+                                <span class="text-gray-300 text-xs">•</span>
+                                ${followBtnHtml}
+                            </div>
+                            <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest mt-0.5">Theme: ${theme}</p>
+                        </div>
+                    </div>
+                    
+                    <div class="relative">
+                        <button onclick="togglePostMenu('${postId}')" class="text-gray-400 hover:text-gray-600 p-2">
+                            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+                        </button>
+                        <div id="menu-${postId}" class="dropdown-menu absolute right-0 top-8 w-48 bg-[#f3f4f6] border border-gray-300 rounded-md py-1 z-20 shadow-lg text-sm text-gray-800">
+                            <button onclick="handleNegativeAction('Not Recommend', '${theme}', '${postId}', '${userId}', '${handle}')" class="w-full text-left px-4 py-2 hover:bg-[#e5e7eb] transition">Not recommend</button>
+                            <div class="border-t border-gray-300 my-1"></div>
+                            <button onclick="handleNegativeAction('Block', '${theme}', '${postId}', '${userId}', '${handle}')" class="w-full text-left px-4 py-2 hover:bg-[#e5e7eb] text-red-600 transition">Block user</button>
+                            <button onclick="handleNegativeAction('Report', '${theme}', '${postId}', '${userId}', '${handle}')" class="w-full text-left px-4 py-2 hover:bg-[#e5e7eb] text-red-600 transition">Report post</button>
+                        </div>
+                    </div>
+                </div>
+                ${mediaHTML}
+                <div class="p-5 bg-white">
+                    <div class="flex space-x-6 border-b border-gray-100 pb-4 mb-4">
+                        <button onclick="handleLike(this, '${theme}', '${postId}')" class="text-gray-400 hover:text-red-500 font-bold uppercase text-[11px] tracking-widest transition flex items-center space-x-1.5 group">
+                            <svg class="w-6 h-6 transition-colors duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
+                            <span>Like</span>
+                        </button>
+                        <button onclick="triggerStaticAlgorithm('Share', '${theme}', '${postId}')" class="text-gray-400 hover:text-black font-bold uppercase text-[11px] tracking-widest transition flex items-center space-x-1.5">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-5.368m0 5.368l5.662 3.775m-5.662-3.775l5.662-3.775m5.662 3.775a3 3 0 11-5.662-3.775 3 3 0 015.662 3.775z"></path></svg>
+                            <span>Share</span>
+                        </button>
+                        <button onclick="handleSave(this, '${theme}', '${postId}')" class="text-gray-400 hover:text-blue-500 font-bold uppercase text-[11px] tracking-widest transition flex items-center space-x-1.5">
+                            <svg class="w-5 h-5 transition-colors duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"></path></svg>
+                            <span>Save</span>
+                        </button>
+                    </div>
+                    <p class="text-sm text-gray-700 leading-relaxed"><span class="font-bold text-gray-900 mr-2">${handle}</span>${desc}</p>
+                </div>`;
+            
+            postObserver.observe(article);
+            return article;
+        }
+
+        // --- UI TOGGLES & MENUS ---
+
+        function togglePostMenu(postId) {
+            const menu = document.getElementById(`menu-${postId}`);
+            const isVisible = menu.classList.contains('active');
+            document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.remove('active')); 
+            if(!isVisible) menu.classList.add('active');
+        }
+
+        function toggleFollowedDropdown() {
+            const menu = document.getElementById('following-dropdown');
+            const isVisible = menu.classList.contains('active');
+            document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.remove('active'));
+            if(!isVisible) menu.classList.add('active');
+            event.stopPropagation(); 
+        }
+
+        function closeAllDropdowns(event) {
+            if (!event.target.closest('.relative')) {
+                document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.remove('active'));
+            }
+        }
+
+        function updateFollowingListUI() {
+            const count = Object.keys(followedUsers).length;
+            document.getElementById('following-count').innerText = count;
+            
+            const list = document.getElementById('following-list-content');
+            if(count === 0) {
+                list.innerHTML = `<li class="px-4 py-3 text-xs text-gray-400 italic">Not following anyone yet.</li>`;
+                return;
+            }
+
+            list.innerHTML = '';
+            for (const [id, user] of Object.entries(followedUsers)) {
+                list.innerHTML += `
+                    <li class="px-4 py-2 flex items-center space-x-3 hover:bg-gray-50 transition border-b border-gray-50 last:border-0">
+                        <img src="${user.avatar}" class="w-6 h-6 rounded-full" />
+                        <div>
+                            <p class="text-xs font-bold text-gray-800">${user.handle}</p>
+                            <p class="text-[9px] text-gray-400 uppercase tracking-widest">${user.theme}</p>
+                        </div>
+                    </li>
+                `;
+            }
+        }
+
+        // --- INTERACTION HANDLERS ---
+
+        function handleLike(btn, theme, postId) {
+            const svg = btn.querySelector('svg');
+            const isLiked = svg.classList.contains('text-red-500');
+            if (isLiked) {
+                svg.classList.remove('text-red-500', 'fill-current');
+                svg.classList.add('text-gray-400');
+                triggerStaticAlgorithm('Unlike', theme, postId);
+            } else {
+                svg.classList.remove('text-gray-400');
+                svg.classList.add('text-red-500', 'fill-current');
+                triggerStaticAlgorithm('Like', theme, postId);
+            }
+        }
+
+        function handleSave(btn, theme, postId) {
+            const svg = btn.querySelector('svg');
+            const isSaved = svg.classList.contains('text-blue-500');
+            if (isSaved) {
+                svg.classList.remove('text-blue-500', 'fill-current');
+                svg.classList.add('text-gray-400');
+                triggerStaticAlgorithm('Unsave', theme, postId);
+            } else {
+                svg.classList.remove('text-gray-400');
+                svg.classList.add('text-blue-500', 'fill-current');
+                triggerStaticAlgorithm('Save', theme, postId);
+            }
+        }
+
+        function handleFollow(btn, userId, handle, theme, avatar) {
+            if (followedUsers[userId]) {
+                delete followedUsers[userId];
+                btn.innerText = "Follow";
+                btn.className = "text-xs font-bold text-blue-600 hover:text-blue-800 transition";
+                triggerStaticAlgorithm('Unfollow', theme, userId);
+            } else {
+                followedUsers[userId] = { handle, avatar, theme };
+                btn.innerText = "Following";
+                btn.className = "text-xs font-bold text-gray-500 border border-gray-300 px-2 py-0.5 rounded transition";
+                triggerStaticAlgorithm('Follow', theme, userId);
+            }
+            updateFollowingListUI();
+        }
+
+        function handleNegativeAction(action, theme, postId, userId, handle) {
+            const post = document.getElementById(postId);
+            // Mark as blocked so retention timer stops tracking it
+            post.dataset.blocked = 'true';
+            
+            if (action === 'Block') {
+                blockedUsers.add(userId);
+                if (followedUsers[userId]) {
+                    delete followedUsers[userId];
+                    updateFollowingListUI();
+                }
+                post.innerHTML = `<div class="p-8 text-center text-sm font-bold text-red-500 uppercase tracking-widest flex flex-col items-center"><svg class="w-8 h-8 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"></path></svg>User @${handle} Blocked</div>`;
+            } else {
+                post.innerHTML = `<div class="p-8 text-center text-sm font-bold text-gray-400 uppercase tracking-widest">Content Hidden based on feedback</div>`;
+            }
+            triggerStaticAlgorithm(action, theme, postId);
+        }
+
+        // --- ALGORITHM LOGGING ENGINE (CONCURRENT) ---
+
+        function createLogLine(tagClass, tagText, message) {
+            const time = new Date().toLocaleTimeString([], {hour12: false});
+            return `<div class="log-entry"><span class="log-time">[${time}]</span><span class="log-tag ${tagClass}">${tagText}</span><span class="log-msg">${message}</span></div>`;
+        }
+        
+        async function triggerRetentionAlgorithm(theme, entityId, timeInViewSec) {
+            // New dynamic math based on time
+            let targetWeight;
+            if (timeInViewSec < 3) {
+                targetWeight = -(timeInViewSec * 0.67);
+            } else {
+                targetWeight = (timeInViewSec * 0.67);
+            }
+            
+            // Format to 2 decimal places for clean UI
+            targetWeight = parseFloat(targetWeight.toFixed(2));
+            
+            const oldWeight = userAffinity[theme];
+            const actualNewWeight = Math.max(1, oldWeight + targetWeight);
+            const actualChange = actualNewWeight - oldWeight;
+            
+            userAffinity[theme] = actualNewWeight;
+
+            const isNegative = targetWeight < 0;
+            const weightSign = isNegative ? '' : '+';
+            const weightColor = isNegative ? 'text-red-400' : 'text-green-400';
+
+            const steps = [
+                createLogLine('tag-trigger', 'TIME', `Scroll event detected. Post [${entityId}] in view for <span class="text-white font-bold">${timeInViewSec}s</span>`),
+                createLogLine('tag-parse', 'PARSE', `Classifying metadata... Theme identified as <span class="text-white">'${theme}'</span>`),
+                createLogLine('tag-calc', 'CALC', `Applying dynamic retention scale: <span class="${weightColor}">${weightSign}${targetWeight}</span>`),
+                ...(actualNewWeight === 1.0 && oldWeight > 1.0 ? [createLogLine('tag-calc', 'CALC', `<span class="text-yellow-400">WARNING: Floor threshold reached. True adjustment limited.</span>`)] : []),
+                createLogLine('tag-write', 'WRITE', `Session data successfully committed to database.`)
+            ];
+
+            await writeLogsToTerminal(`Retention (${timeInViewSec}s)`, steps);
+            updateSystemDataUI('Retention', theme, actualChange);
+        }
+
+        async function triggerStaticAlgorithm(actionType, theme, entityId) {
+            const targetWeight = actionWeights[actionType];
+            const oldWeight = userAffinity[theme];
+            const actualNewWeight = Math.max(1, oldWeight + targetWeight);
+            const actualChange = actualNewWeight - oldWeight;
+            
+            userAffinity[theme] = actualNewWeight;
+
+            const isNegative = targetWeight < 0;
+            const weightSign = isNegative ? '' : '+';
+            const weightColor = isNegative ? 'text-red-400' : 'text-green-400';
+
+            const steps = [
+                createLogLine('tag-trigger', 'TRIGGER', `Intercepted [${actionType}] event on entity [${entityId}]`),
+                createLogLine('tag-parse', 'PARSE', `Classifying metadata... Theme identified as <span class="text-white">'${theme}'</span>`),
+                createLogLine('tag-calc', 'CALC', `Algorithm adjustment triggered: <span class="${weightColor}">${weightSign}${targetWeight}.0</span>`),
+                ...(actualNewWeight === 1.0 && oldWeight > 1.0 ? [createLogLine('tag-calc', 'CALC', `<span class="text-yellow-400">WARNING: Floor threshold reached. True adjustment limited to ${actualChange.toFixed(1)}.</span>`)] : []),
+                createLogLine('tag-write', 'WRITE', `Session data successfully committed to database.`)
+            ];
+
+            await writeLogsToTerminal(actionType, steps);
+            updateSystemDataUI(actionType, theme, actualChange);
+        }
+
+        async function writeLogsToTerminal(actionName, steps) {
+            const terminal = document.getElementById('terminal-output');
+            const idleCursor = document.getElementById('idle-cursor');
+            
+            const logBlock = document.createElement('div');
+            logBlock.className = "mb-4";
+            logBlock.innerHTML = `<div class="mt-4 border-t border-gray-800 pt-2 mb-2 text-gray-600 text-[10px] uppercase tracking-widest">--- New Transaction: ${actionName} ---</div>`;
+            terminal.insertBefore(logBlock, idleCursor);
+
+            for (let i = 0; i < steps.length; i++) {
+                await new Promise(resolve => setTimeout(resolve, 300)); 
+                logBlock.insertAdjacentHTML('beforeend', steps[i]);
+                const panel = document.getElementById('panel-content');
+                panel.scrollTop = panel.scrollHeight; 
+            }
+        }
+
+        function updateSystemDataUI(actionType, theme, actualChange) {
+            const time = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'});
+            const consumedTable = document.getElementById('consumed-table');
+            const newRow = document.createElement('tr');
+            
+            let actionColor = "text-white";
+            if(actualChange < 0) actionColor = "text-red-500 font-bold";
+            else if(actionType === 'Like' || actionType === 'Follow') actionColor = "text-blue-400";
+            else if(actionType === 'Retention') actionColor = "text-green-400";
+
+            // Trim name for the table if it's too long
+            const displayAction = actionType === 'Retention' ? 'Watch' : actionType;
+
+            newRow.innerHTML = `<td class="py-2.5 font-bold ${actionColor}">${displayAction}</td><td class="py-2.5 text-white">${theme}</td><td class="py-2.5 text-gray-500 text-right font-mono text-[10px]">${time}</td>`;
+            newRow.classList.add('bg-[#1a1d24]', 'transition-colors', 'duration-1000'); 
+            consumedTable.prepend(newRow);
+            setTimeout(() => newRow.classList.remove('bg-[#1a1d24]'), 1500);
+
+            updateAffinityUI(); 
+        }
+
+        function updateAffinityUI() {
+            const list = document.getElementById('affinity-list');
+            list.innerHTML = '';
+            
+            const sortedAffinities = Object.entries(userAffinity).sort((a, b) => b[1] - a[1]);
+            const maxWeight = Math.max(1, sortedAffinities[0][1]);
+
+            sortedAffinities.forEach(([theme, weight]) => {
+                const displayWeight = weight.toFixed(1);
+                const widthPercent = Math.max(0, (weight / maxWeight) * 100);
+                const isFloor = weight <= 1.0;
+                const barColor = isFloor ? 'bg-red-800' : 'bg-gray-400';
+
+                list.innerHTML += `
+                    <li class="flex flex-col mb-3">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span class="uppercase tracking-widest text-[10px] ${isFloor ? 'text-gray-500' : 'text-gray-300'}">${theme}</span>
+                            <span class="text-white font-mono text-[10px] bg-gray-700 px-1.5 py-0.5 rounded-sm ${isFloor ? 'text-red-400' : ''}">${displayWeight}</span>
+                        </div>
+                        <div class="w-full bg-gray-800 h-1.5 rounded-full overflow-hidden">
+                            <div class="${barColor} h-full transition-all duration-500" style="width: ${widthPercent}%"></div>
+                        </div>
+                    </li>
+                `;
+            });
+        }
+        
+        // --- INFINITE SCROLL ---
+        function loadMorePosts(count = 2) {
+            const feed = document.getElementById('feed');
+            for(let i=0; i<count; i++) {
+                const post = createPostElement();
+                feed.appendChild(post);
+                setTimeout(() => { post.classList.remove('opacity-0'); }, 100);
+            }
+        }
+
+        const feedContainer = document.getElementById('feed-container');
+        feedContainer.addEventListener('scroll', () => {
+            if (feedContainer.scrollTop + feedContainer.clientHeight >= feedContainer.scrollHeight - 300) {
+                loadMorePosts(2);
+            }
+        });
+        
+        // Initialization
+        updateAffinityUI();
+        loadMorePosts(3);
+    </script>
+</body>
+</html>
